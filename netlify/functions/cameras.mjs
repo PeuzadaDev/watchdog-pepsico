@@ -122,12 +122,43 @@ async function dadosGeotab() {
   const servidor = auth.path && auth.path !== "ThisServer" ? `https://${auth.path}/apiv1` : GEOTAB;
   const get = (typeName, extra = {}) => geotab(servidor, "Get", { credentials: auth.credentials, typeName, ...extra });
   const agora = new Date().toISOString();
-  const [veiculos, status, grupos] = await Promise.all([
-    get("Device", { search: { fromDate: agora }, resultsLimit: 20000, propertySelector: { fields: ["id", "name", "licensePlate", "serialNumber", "groups"], isIncluded: true } }),
-    get("DeviceStatusInfo", { resultsLimit: 20000, propertySelector: { fields: ["device", "dateTime", "isDriving", "isDeviceCommunicating", "speed"], isIncluded: true } }),
-    get("Group", { resultsLimit: 20000, propertySelector: { fields: ["id", "name", "children"], isIncluded: true } })
+
+  // O MyGeotab devolve no máximo 5.000 registros por consulta: os veículos vêm em páginas, ordenados pelo id.
+  async function todosVeiculos() {
+    const porId = new Map();
+    let offset = null;
+    for (let volta = 0; volta < 20; volta++) {
+      const pagina = await get("Device", {
+        search: { fromDate: agora }, resultsLimit: 5000,
+        sort: { sortBy: "id", sortDirection: "asc", offset },
+        propertySelector: { fields: ["id", "name", "licensePlate", "serialNumber", "groups"], isIncluded: true }
+      });
+      const antes = porId.size;
+      for (const v of pagina) porId.set(v.id, v);
+      if (pagina.length < 5000 || porId.size === antes) break;
+      offset = pagina[pagina.length - 1].id;
+    }
+    return [...porId.values()];
+  }
+  // Status do rastreador só dos veículos que têm câmera, em lotes (ExecuteMultiCall).
+  async function statusDe(ids) {
+    const out = [], lotes = [];
+    for (let i = 0; i < ids.length; i += 150) lotes.push(ids.slice(i, i + 150));
+    for (let i = 0; i < lotes.length; i += 4) {
+      const res = await Promise.all(lotes.slice(i, i + 4).map((lote) => geotab(servidor, "ExecuteMultiCall", {
+        credentials: auth.credentials,
+        calls: lote.map((id) => ({ method: "Get", params: { typeName: "DeviceStatusInfo", search: { deviceSearch: { id } },
+          propertySelector: { fields: ["device", "dateTime", "isDriving", "isDeviceCommunicating", "speed"], isIncluded: true } } }))
+      })));
+      for (const r of res) for (const item of r) if (Array.isArray(item) && item[0]) out.push(item[0]);
+    }
+    return out;
+  }
+  const [veiculos, grupos] = await Promise.all([
+    todosVeiculos(),
+    get("Group", { resultsLimit: 50000, propertySelector: { fields: ["id", "name", "children"], isIncluded: true } })
   ]);
-  return { veiculos, status, grupos };
+  return { veiculos, grupos, statusDe };
 }
 
 // ---------------- Junta tudo ----------------
@@ -145,10 +176,16 @@ export async function montar(debug = false) {
   const veicPorId = Object.fromEntries(G.veiculos.map((v) => [v.id, v]));
   const veicPorPlaca = {};
   for (const v of G.veiculos) { const p = limpar(v.licensePlate) || limpar(v.name); if (p && !veicPorPlaca[p]) veicPorPlaca[p] = v; }
-  const statusPorId = Object.fromEntries(G.status.map((s) => [s.device && s.device.id, s]));
   const mapaPorImei = Object.fromEntries(mapa.map(([imei, id, p, cdv, reg, fil]) => [String(imei), { id, p, cdv, reg, fil }]));
   const ignorarSet = new Set((ignorar || []).map(String));
   const saudePorImei = Array.isArray(S.saude) ? Object.fromEntries(S.saude.map((h) => [String(h.imei), h])) : {};
+
+  const achaVeiculo = (d) => {
+    const ref = mapaPorImei[String(d.imei || "")];
+    return (ref && ref.id && veicPorId[ref.id]) || veicPorPlaca[limpar(d.name)] || (ref && veicPorPlaca[limpar(ref.p)]) || null;
+  };
+  const idsComCamera = [...new Set(S.devices.map(achaVeiculo).filter(Boolean).map((v) => v.id))];
+  const statusPorId = Object.fromEntries((await G.statusDe(idsComCamera)).map((s) => [s.device && s.device.id, s]));
 
   const rows = [];
   for (const d of S.devices) {
@@ -156,7 +193,7 @@ export async function montar(debug = false) {
     if (!imei || ignorarSet.has(imei)) continue;
     const h = saudePorImei[imei] || {};
     const ref = mapaPorImei[imei];
-    const v = (ref && ref.id && veicPorId[ref.id]) || veicPorPlaca[limpar(d.name)] || (ref && veicPorPlaca[limpar(ref.p)]) || null;
+    const v = achaVeiculo(d);
     const gi = v ? gruposDe((v.groups || []).map((x) => x.id)) : { cdv: "", reg: "", fil: "", ni: false };
     const st = v ? statusPorId[v.id] || {} : {};
     rows.push({
@@ -193,6 +230,7 @@ export async function montar(debug = false) {
       exemplo_device: S.devices[0] || null,
       exemplo_saude: Array.isArray(S.saude) ? S.saude[0] || null : S.saude,
       veiculos_mygeotab: G.veiculos.length,
+      rastreadores_lidos: Object.keys(statusPorId).length,
       sem_vinculo_mygeotab: rows.filter((r) => !r.vinc).length,
       sem_cdv: rows.filter((r) => r.u === "Sem CDV").length
     };
