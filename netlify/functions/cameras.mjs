@@ -249,7 +249,7 @@ export default async (req) => {
       headers: debug ? { ...CORS, "Cache-Control": "no-store" } : {
         ...CORS,
         "Cache-Control": "public, max-age=0, must-revalidate",
-        "Netlify-CDN-Cache-Control": `public, s-maxage=${CACHE_SEGUNDOS}, stale-while-revalidate=300`
+        "Netlify-CDN-Cache-Control": `public, s-maxage=${CACHE_SEGUNDOS}, stale-while-revalidate=86400`
       }
     });
   } catch (e) {
