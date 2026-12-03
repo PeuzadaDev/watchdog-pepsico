@@ -190,7 +190,8 @@ export async function montar(debug = false) {
   const rows = [];
   for (const d of S.devices) {
     const imei = String(d.imei || "");
-    if (!imei || ignorarSet.has(imei)) continue;
+    // Inclui apenas câmeras cadastradas no mapa (as 737 da base PepsiCo)
+    if (!imei || ignorarSet.has(imei) || !mapaPorImei[imei]) continue;
     const h = saudePorImei[imei] || {};
     const ref = mapaPorImei[imei];
     const v = achaVeiculo(d);
