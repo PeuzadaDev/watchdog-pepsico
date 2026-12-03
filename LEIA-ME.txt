@@ -1,0 +1,31 @@
+CÂMERAS PEPSICO - site para o Netlify (GEOMATICS)
+==================================================
+
+Mesma arquitetura do Watchdog Bimbo.
+
+O que tem aqui:
+- public/                  -> as páginas
+    index.html             -> área de edição (instalações, manutenções, estoque)
+    painel/index.html      -> painel somente leitura (/painel)
+    statuscameras.html     -> status das câmeras AO VIVO
+- netlify/functions/cameras.mjs -> o "robô" que junta Surfsight + MyGeotab
+                                   (endereço: /api/cameras, guarda 15 min)
+- config/cameras.mjs       -> tabela câmera (IMEI) -> veículo do MyGeotab
+
+Variáveis no Netlify (Site configuration > Environment variables):
+  SURFSIGHT_EMAIL    = login de parceiro da Surfsight
+  SURFSIGHT_PASSWORD = senha desse login (sem verificação em duas etapas)
+  SURFSIGHT_ORG_ID   = (opcional) ID da organização PepsiCo na Surfsight
+  SURFSIGHT_ORG_NOME = (opcional) parte do nome da organização; padrão "pepsi"
+  GEOTAB_DATABASE    = pepsico_brasil
+  GEOTAB_USER        = usuário de leitura do MyGeotab
+  GEOTAB_PASSWORD    = senha desse usuário
+
+Diagnóstico (sem cache): https://cameraspepsico.netlify.app/api/cameras?debug=1
+
+Câmera nova: se o nome na Surfsight for a placa do MyGeotab, ela aparece
+sozinha. Se não, inclua a linha em config/cameras.mjs.
+Câmera retirada: coloque o IMEI na lista "ignorar" de config/cameras.mjs.
+
+Os dados de instalações/manutenções/estoque continuam vindo da planilha do
+Google (script do Apps Script), como antes.
