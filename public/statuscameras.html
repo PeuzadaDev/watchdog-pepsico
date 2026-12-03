@@ -454,20 +454,12 @@ function renderAlertas(){
   const projOff = [...projeto.placas].map(p => porPlaca.get(p)).filter(c => c && c.status==="offline" && c.dias !== null && c.dias >= 7).sort((a,b)=>b.dias-a.dias);
   if(semCam.length) it.push(`<div class="alerta-item"><span class="selo vm">${semCam.length}</span><div>Placas instaladas no projeto (planilha) que não aparecem com câmera nesta base. Confira a digitação da placa ou o pareamento da câmera.${chipsPlacas(semCam)}</div></div>`);
   if(projOff.length) it.push(`<div class="alerta-item"><span class="selo am">${projOff.length}</span><div>Câmeras do projeto offline há 7 dias ou mais (candidatas a manutenção).${chipsPlacas(projOff)}</div></div>`);
-  const fora = CAMERAS.filter(c => c.flags.includes("fora_surfsight"));
-  if(fora.length) it.push(`<div class="alerta-item"><span class="selo vm">${fora.length}</span><div>Câmeras da base MyGeotab que não aparecem na organização da Surfsight (status mantido da última fotografia).${chipsPlacas(fora.filter(c=>c.placa))}</div></div>`);
-  const novas = CAMERAS.filter(c => c.flags.includes("nova"));
-  if(novas.length) it.push(`<div class="alerta-item"><span class="selo az">${novas.length}</span><div>Câmeras novas na Surfsight, ainda sem CDV no painel (nome como está na Surfsight).
-    <div class="chips">${novas.slice(0,40).map(c=>`<span class="mono" title="${ROT[c.status]}">${esc(c.placa || c.cam)}</span>`).join(" · ")}</div></div></div>`);
-  const semVeic = CAMERAS.filter(c => c.flags.includes("sem_veiculo"));
-  if(semVeic.length) it.push(`<div class="alerta-item"><span class="selo vm">${semVeic.length}</span><div>Câmeras sem vínculo com um veículo ativo do MyGeotab (corrigir cadastro de IMEI ou placa).
-    <div class="chips">${semVeic.slice(0,40).map(c=>`<span class="mono" title="${ROT[c.status]}">${esc(c.placa || c.cam)}</span>`).join(" · ")}</div></div></div>`);
-  const comAlerta = CAMERAS.filter(c => (c.al || []).length && disponivel(c));
+  const comAlerta  const comAlerta = CAMERAS.filter(c => (c.al || []).length && disponivel(c));
   if(comAlerta.length) it.push(`<div class="alerta-item"><span class="selo am">${comAlerta.length}</span><div>Câmeras comunicando, mas com alerta de saúde na Surfsight (cartão SD, gravação). Agendar manutenção.
     <div class="chips">${comAlerta.slice(0,40).map(c=>`<span title="${esc(c.al.join(" · "))}">${placaHTML(c.placa)}</span>`).join("")}</div></div></div>`);
   const noInst = CAMERAS.filter(c => c.flags.includes("no_instalado"));
   if(noInst.length) it.push(`<div class="alerta-item"><span class="selo am">${noInst.length}</span><div>Veículos com câmera que estão no grupo “No instalado” do MyGeotab.${chipsPlacas(noInst)}</div></div>`);
-  const semCdv = CAMERAS.filter(c => c.cdv === "Sem CDV" && !c.flags.includes("sem_veiculo"));
+  const semCdv = CAMERAS.filter(c => c.cdv === "Sem CDV");
   if(semCdv.length) it.push(`<div class="alerta-item"><span class="selo az">${semCdv.length}</span><div>Veículos com câmera sem grupo de CDV no MyGeotab.${chipsPlacas(semCdv)}</div></div>`);
   it.push(`<div class="alerta-item"><span class="selo vd">i</span><div class="mono">Cruzamento com o projeto usando a ${projeto.origem === "ao vivo" ? "planilha online (ao vivo)" : "cópia da planilha embutida no painel"}: ${projeto.placas.size} placas instaladas.</div></div>`);
   $("#alertas").innerHTML = it.join("");
